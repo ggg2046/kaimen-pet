@@ -1,0 +1,7 @@
+/assets/
+/settings.json
+*.mp4
+*.wav
+*.dat
+*.zip
+__pycache__/
