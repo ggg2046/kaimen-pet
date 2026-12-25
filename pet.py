@@ -9,11 +9,12 @@ import tkinter as tk
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageTk
+from demo import demo_frames
 
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
-SETTINGS = ROOT / "settings.json"
+SETTINGS = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT) / "settings.json"
 FRAME_MS = 125
 KEY_COLOR = "#ff00ff"
 CHARACTER_SCALE = 2.0
@@ -95,20 +96,25 @@ class Pet:
         sound = picture_dir / "source-audio.wav"
         if not sound.is_file():
             sound = ASSETS / "source-audio.wav"
-        self.audio = VideoAudio(sound) if sys.platform == "win32" else None
         self.audio_active = False
         door_paths = sorted(picture_dir.glob("door_*.png"))[:41]
-        self.intro_count = len(door_paths)
-        paths = door_paths + sorted(picture_dir.glob("frame_*.png"))
-        self.original = [Image.open(path).convert("RGBA") for path in paths]
-        if self.intro_count:
+        portrait_paths = sorted(picture_dir.glob("frame_*.png"))
+        self.audio = None
+        if door_paths and portrait_paths:
+            if sys.platform == "win32":
+                self.audio = VideoAudio(sound)
+            self.intro_count = len(door_paths)
+            self.original = [Image.open(path).convert("RGBA") for path in door_paths + portrait_paths]
             closed = self.original[0]
             bounds = panel_bounds(closed)
             self.door_bounds = tuple(edge * BASE_SIZE[0] / closed.width for edge in bounds)
             for frame in range(1, self.intro_count):
                 self.original[frame] = stabilize_door(self.original[frame], closed, bounds)
-        if not self.original:
-            raise RuntimeError("assets 目录中没有动画帧。请先按 README 导入原视频。")
+        else:
+            intro, portraits = demo_frames()
+            self.intro_count = len(intro)
+            self.original = intro + portraits
+            self.door_bounds = (80, 95, 156, 216)
         self.scale = 1.0
         self.frame_index = 0
         self.retreat_step = 0
