@@ -1,0 +1,35 @@
+name: Build Windows portable release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - name: Install packaging dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build portable desktop pet
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name KaimenPet pet.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $launcher = @'
+          @echo off
+          cd /d "%~dp0"
+          start "" "%~dp0KaimenPet.exe"
+          '@
+          Set-Content -LiteralPath 'dist/KaimenPet/启动桌宠.cmd' -Value $launcher -Encoding ascii
+          Copy-Item -LiteralPath README.md -Destination dist/KaimenPet/README.md
+          Compress-Archive -LiteralPath dist/KaimenPet -DestinationPath kaimen-pet-windows-x64.zip
+      - name: Attach package to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v0.1.0 kaimen-pet-windows-x64.zip --clobber
